@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HabitFlow 2.0</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#6C63FF">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+:root{
+ --primary:#6C63FF;
+ --bg:#f5f6fa;
+ --card:#fff;
+ --text:#222;
+}
+body.dark{
+ --primary:#ff9f43;
+ --bg:#1e1e2f;
+ --card:#2a2a40;
+ --text:#fff;
+}
+body{
+ margin:0;
+ font-family:Poppins;
+ background:var(--bg);
+ color:var(--text);
+}
+header{
+ background:var(--primary);
+ color:white;
+ padding:20px;
+ text-align:center;
+ font-weight:600;
+}
+.container{
+ padding:15px;
+ max-width:700px;
+ margin:auto;
+}
+.card{
+ background:var(--card);
+ padding:15px;
+ border-radius:15px;
+ margin-bottom:15px;
+ box-shadow:0 8px 20px rgba(0,0,0,0.05);
+}
+button{
+ background:var(--primary);
+ border:none;
+ padding:8px 12px;
+ border-radius:10px;
+ color:white;
+ cursor:pointer;
+}
+input,select{
+ padding:8px;
+ border-radius:8px;
+ border:1px solid #ccc;
+}
+.badge{
+ background:gold;
+ padding:6px 10px;
+ border-radius:10px;
+ margin:5px;
+ display:inline-block;
+}
+.level{
+ font-weight:600;
+}
+.progress{
+ height:8px;
+ background:#ddd;
+ border-radius:10px;
+ margin-top:5px;
+}
+.progress-bar{
+ height:8px;
+ background:var(--primary);
+ border-radius:10px;
+ width:0%;
+}
+.hidden{display:none;}
+</style>
+</head>
+
+<body>
+
+<header>HabitFlow 2.0 🚀</header>
+
+<div class="container">
+
+<div class="card">
+<h3>Livello</h3>
+<div class="level">Livello <span id="level">1</span></div>
+<div class="progress"><div class="progress-bar" id="xpBar"></div></div>
+<p>XP: <span id="xp">0</span></p>
+</div>
+
+<div class="card">
+<h3>Aggiungi Abitudine</h3>
+<input id="habitName" placeholder="Nome abitudine">
+<select id="frequency">
+<option value="daily">Ogni giorno</option>
+<option value="weekend">Weekend</option>
+<option value="once">Una volta</option>
+<option value="custom">Giorni personalizzati</option>
+</select>
+<button onclick="addHabit()">Aggiungi</button>
+</div>
+
+<div id="habitList"></div>
+
+<div class="card">
+<h3>Statistiche</h3>
+<p>Completamento settimanale: <span id="weekly"></span>%</p>
+</div>
+
+<div class="card">
+<h3>Ricompense 🎁</h3>
+<div id="rewardList"></div>
+<button onclick="toggleTheme()">Sblocca / Cambia Tema</button>
+</div>
+
+</div>
+
+<script>
+if ('serviceWorker' in navigator) {
+ navigator.serviceWorker.register('service-worker.js');
+}
+
+let data = JSON.parse(localStorage.getItem("habitflow")) || {
+ habits:[],
+ xp:0,
+ level:1,
+ rewards:[]
+};
+
+function save(){
+ localStorage.setItem("habitflow",JSON.stringify(data));
+}
+
+function addHabit(){
+ let name=document.getElementById("habitName").value;
+ let freq=document.getElementById("frequency").value;
+ if(!name) return;
+ data.habits.push({name,freq,streak:0,dates:[]});
+ save();
+ render();
+}
+
+function toggleHabit(i){
+ let today=new Date().toDateString();
+ let h=data.habits[i];
+ if(h.dates.includes(today)){
+  h.dates=h.dates.filter(d=>d!==today);
+ }else{
+  h.dates.push(today);
+  h.streak++;
+  gainXP(10);
+  checkRewards(h);
+ }
+ save();
+ render();
+}
+
+function gainXP(amount){
+ data.xp+=amount;
+ if(data.xp>=data.level*100){
+  data.xp=0;
+  data.level++;
+  data.rewards.push("🎉 Livello "+data.level+" sbloccato!");
+ }
+}
+
+function checkRewards(h){
+ if(h.streak===7){
+  data.rewards.push("🔥 7 giorni streak: "+h.name);
+ }
+ if(getWeekly()===100){
+  data.rewards.push("🏆 Settimana Perfetta!");
+ }
+}
+
+function getWeekly(){
+ let total=data.habits.length*7;
+ let done=0;
+ data.habits.forEach(h=>done+=h.dates.length);
+ return total?Math.round((done/total)*100):0;
+}
+
+function toggleTheme(){
+ document.body.classList.toggle("dark");
+}
+
+function render(){
+ document.getElementById("level").innerText=data.level;
+ document.getElementById("xp").innerText=data.xp;
+ document.getElementById("xpBar").style.width=(data.xp/(data.level*100))*100+"%";
+ document.getElementById("weekly").innerText=getWeekly();
+
+ let list=document.getElementById("habitList");
+ list.innerHTML="";
+ data.habits.forEach((h,i)=>{
+  list.innerHTML+=`
+  <div class="card">
+   <strong>${h.name}</strong><br>
+   Streak: ${h.streak}<br>
+   <button onclick="toggleHabit(${i})">Completa</button>
+  </div>`;
+ });
+
+ let rewards=document.getElementById("rewardList");
+ rewards.innerHTML="";
+ data.rewards.forEach(r=>{
+  rewards.innerHTML+=`<div class="badge">${r}</div>`;
+ });
+}
+
+render();
+</script>
+
+</body>
+</html>
